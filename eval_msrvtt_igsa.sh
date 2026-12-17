@@ -4,8 +4,8 @@ set -euo pipefail
 # Run from the Cap4Video repository root. Override these paths for your machine.
 DATA_PATH="${DATA_PATH:-datasets/MSRVTT}"
 VIDEO_CKPT="${VIDEO_CKPT:-ckpts/MSRVTT/video/pytorch_best_model}"
-# Titles training does not save a pytorch_best_model; choose an actual checkpoint.
-TITLES_CKPT="${TITLES_CKPT:-ckpts/MSRVTT/titles/pytorch_model.bin.4}"
+# For older runs without a titles best file, add --select_best_titles once.
+TITLES_CKPT="${TITLES_CKPT:-ckpts/MSRVTT/titles/pytorch_best_model}"
 AUG_JSON_PATH="${AUG_JSON_PATH-/content/CLIPKG4Vid_Mamba/datasets/MSRVTT/msrvtt_data/MSRVTT_query_augmentation_haveKG_k_6_captions.json}"
 OUTPUT_DIR="${OUTPUT_DIR:-outputs/msrvtt_igsa_k6}"
 
@@ -21,6 +21,7 @@ python eval_retrieval.py \
   --features_path "${DATA_PATH}/video_extract_frames_30fps" \
   --video_model "${VIDEO_CKPT}" \
   --titles_model "${TITLES_CKPT}" \
+  --checkpoint_config auto \
   --output_dir "${OUTPUT_DIR}" \
   --pretrained_clip_name ViT-B/32 \
   --max_words 32 --max_frames 12 --batch_size_val 16 \

@@ -99,6 +99,16 @@ def get_args(description='CLIP4Clip on Retrieval Task', argv=None):
     parser.add_argument("--titles_model", default=None, help="Titles branch checkpoint for direct evaluation.")
     parser.add_argument("--titles_sim_header", default="meanP", choices=["meanP", "seqLSTM", "seqTransf"])
     parser.add_argument("--titles_interaction", default="dp", choices=["dp", "ti", "wti"])
+    parser.add_argument("--checkpoint_config", default="auto", choices=["auto", "cli"],
+                        help="auto: recover each branch configuration from metadata/weights; cli: strict CLI.")
+    parser.add_argument("--video_cross_num_hidden_layers", type=int, default=None)
+    parser.add_argument("--titles_cross_num_hidden_layers", type=int, default=None)
+    parser.add_argument("--video_text_pool_type", default=None)
+    parser.add_argument("--titles_text_pool_type", default=None)
+    parser.add_argument("--select_best_titles", action="store_true",
+                        help="Evaluate titles epoch checkpoints using original queries and export best model.")
+    parser.add_argument("--reference_sim_dir", default=None,
+                        help="Compare original scores against the sim_matrix directory saved during training.")
     parser.add_argument("--fusion_video_weight", type=float, default=0.73)
     args = parser.parse_args(argv)
 

@@ -23,6 +23,25 @@ def compute_metrics(x):
     metrics["cols"] = [int(i) for i in list(ind)]
     return metrics
 
+
+def compute_metrics_one_rank(x):
+    """One rank per query; ties are broken by candidate index, never by label.
+
+    Keep compute_metrics unchanged for exact comparison with historical train
+    logs. Report this protocol alongside it rather than silently changing them.
+    """
+    x = np.asarray(x)
+    if x.ndim != 2 or x.shape[0] != x.shape[1] or not len(x) or not np.isfinite(x).all():
+        raise ValueError("Expected a finite, nonempty square retrieval matrix.")
+    order = np.argsort(-x, axis=1, kind="stable")
+    ranks = np.argmax(order == np.arange(len(x))[:, None], axis=1)
+    median = float(np.median(ranks) + 1)
+    return {"R1": float(np.mean(ranks < 1) * 100),
+            "R5": float(np.mean(ranks < 5) * 100),
+            "R10": float(np.mean(ranks < 10) * 100),
+            "MR": median, "MedianR": median, "MeanR": float(np.mean(ranks) + 1),
+            "cols": ranks.tolist()}
+
 def print_computed_metrics(metrics):
     r1 = metrics['R1']
     r5 = metrics['R5']

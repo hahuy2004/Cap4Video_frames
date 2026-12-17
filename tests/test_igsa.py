@@ -142,6 +142,11 @@ class ScoringTests(unittest.TestCase):
                 self.gallery_encoded += len(video)
                 return video.float()
 
+            def get_text_video_title_output(self, ids, video, titles, train_video, **kwargs):
+                return (self.get_text_output(ids),
+                        self.get_video_output(video) if train_video else torch.tensor([1]),
+                        self.get_text_output(titles))
+
             def similarity(self, text, visual, titles, mask, video_mask, title_mask, **kwargs):
                 assert text.ndim == 3
                 assert mask.shape[1] == 1

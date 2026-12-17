@@ -17,6 +17,7 @@ from modules.optimization import BertAdam
 from tqdm import tqdm
 from util import parallel_apply, get_logger, AverageMeter
 from dataloaders.data_dataloaders import DATALOADER_DICT
+from checkpoint_utils import save_best_checkpoint, write_checkpoint_metadata
 
 
 global logger
@@ -243,7 +244,9 @@ def save_model(epoch, args, model, optimizer, tr_loss, type_name=""):
     optimizer_state_file = os.path.join(
         args.output_dir, "video/pytorch_opt.bin.{}{}".format("" if type_name == "" else type_name + ".", epoch))
     print('output_model_file==',output_model_file)
+    os.makedirs(os.path.dirname(output_model_file), exist_ok=True)
     torch.save(model_to_save.state_dict(), output_model_file)
+    write_checkpoint_metadata(output_model_file, args, "video", epoch)
     torch.save({
         'epoch': epoch,
         'optimizer_state_dict': optimizer.state_dict(),
@@ -253,11 +256,8 @@ def save_model(epoch, args, model, optimizer, tr_loss, type_name=""):
     logger.info("Optimizer saved to %s", optimizer_state_file)
     return output_model_file
 
-def save_best_model(args, model):
-    model_to_save = model.module if hasattr(model, 'module') else model
-    output_model_file = os.path.join(
-        args.output_dir, "video/pytorch_best_model")
-    torch.save(model_to_save.state_dict(), output_model_file)
+def save_best_model(args, model, epoch=None, score=None, source=None):
+    output_model_file = save_best_checkpoint(args, model, "video", epoch, score, source)
     logger.info("Model saved to %s", output_model_file)
     return output_model_file
 
@@ -637,6 +637,7 @@ def train_video(args):
 
         best_score = 0.00001
         best_output_model_file = "None"
+        best_epoch = None
         resumed_epoch = 0
         if args.resume_model:
             checkpoint = torch.load(args.resume_model, map_location='cpu')
@@ -670,6 +671,8 @@ def train_video(args):
                     if best_score <= R1:
                         best_score = R1
                         best_output_model_file = output_model_file
+                        best_epoch = epoch
+                        save_best_model(args, model, epoch, R1, output_model_file)
                     logger.info("The best model is: {}, the R1 is: {:.4f}".format(best_output_model_file, best_score))
                     state = True
             except:
@@ -681,7 +684,7 @@ def train_video(args):
         if args.local_rank == 0 and state:
             model = load_model(-1, args, 1, device, model_file=best_output_model_file)
             eval_epoch(args, model, test_dataloader, device, n_gpu=1)
-            best_model_file = save_best_model(args, model)
+            best_model_file = save_best_model(args, model, best_epoch, best_score, best_output_model_file)
 
         torch.distributed.barrier()
         return best_output_model_file

@@ -20,6 +20,7 @@ from tqdm import tqdm
 from sim_matrix.fusion_scores import fusion_scores
 from util import parallel_apply, get_logger, AverageMeter
 from dataloaders.data_dataloaders import DATALOADER_DICT
+from checkpoint_utils import save_best_checkpoint, write_checkpoint_metadata
 import torch.distributed as dist
 global logger
 
@@ -258,7 +259,9 @@ def save_model(epoch, args, model, optimizer, tr_loss, type_name=""):
         args.output_dir, "titles/pytorch_model.bin.{}{}".format("" if type_name=="" else type_name+".", epoch))
     optimizer_state_file = os.path.join(
         args.output_dir, "titles/pytorch_opt.bin.{}{}".format("" if type_name=="" else type_name+".", epoch))
+    os.makedirs(os.path.dirname(output_model_file), exist_ok=True)
     torch.save(model_to_save.state_dict(), output_model_file)
+    write_checkpoint_metadata(output_model_file, args, "titles", epoch)
     torch.save({
             'epoch': epoch,
             'optimizer_state_dict': optimizer.state_dict(),
@@ -668,6 +671,8 @@ def train_titles(args, best_video_weight_path= None):
                     if best_score <= R1:
                         best_score = R1
                         best_output_model_file = output_model_file
+                        best_model_file = save_best_checkpoint(args, model, "titles", epoch, R1, output_model_file)
+                        logger.info("Best titles model saved to %s", best_model_file)
                     logger.info("The best model is: {}, the R1 is: {:.4f}".format(best_output_model_file, best_score))
                     state = True
             except:
