@@ -16,6 +16,7 @@ sys.path.append('..')
 from dataloaders.rawvideo_util import RawVideoExtractor
 from dataloaders.rawframes_util import RawFramesExtractor
 from transformers import BertTokenizer
+from igsa import load_query_variants
 
 class MSRVTT_DataLoader(Dataset):
     """MSRVTT dataset loader."""
@@ -35,11 +36,16 @@ class MSRVTT_DataLoader(Dataset):
             original_text_backbone_clip_bert=0,
             num_class_names=12,
             generate_images=None,
-            load_video=True
+            load_video=True,
+            aug_json_path=None,
+            fqs_k=2
     ):
 
         # self.data = pd.read_csv(csv_path)
-        self.data = json.load(open(csv_path, 'r'))  # vid: {gt:, titles:} # file:MSRVTT_JSFUSION_test_titles.json
+        with open(csv_path, encoding='utf-8-sig') as stream:
+            self.data = json.load(stream)  # vid: {gt:, titles:}
+        self.video_ids, self.query_variants = load_query_variants(self.data, aug_json_path, fqs_k)
+        self.n_variants = len(self.query_variants[0])
         self.features_path = features_path
         self.feature_framerate = feature_framerate
         self.max_words = max_words
@@ -73,9 +79,9 @@ class MSRVTT_DataLoader(Dataset):
         n_caption = len(choice_video_ids)
 
         k = n_caption
-        pairs_text = np.zeros((k, self.max_words), dtype=np.long)
-        pairs_mask = np.zeros((k, self.max_words), dtype=np.long)
-        pairs_segment = np.zeros((k, self.max_words), dtype=np.long)
+        pairs_text = np.zeros((k, self.max_words), dtype=np.int64)
+        pairs_mask = np.zeros((k, self.max_words), dtype=np.int64)
+        pairs_segment = np.zeros((k, self.max_words), dtype=np.int64)
 
         for i, video_id in enumerate(choice_video_ids):
             words = self.tokenizer.tokenize(sentence)
@@ -152,7 +158,7 @@ class MSRVTT_DataLoader(Dataset):
         return video, video_mask
 
     def _get_rawframes(self, choice_video_ids):
-        video_mask = np.zeros((len(choice_video_ids), self.max_frames), dtype=np.long)
+        video_mask = np.zeros((len(choice_video_ids), self.max_frames), dtype=np.int64)
         max_video_length = [0] * len(choice_video_ids)
 
         # Pair x L x T x 3 x H x W
@@ -204,8 +210,8 @@ class MSRVTT_DataLoader(Dataset):
 
         n_text = len(titles)
 
-        pairs_text = np.zeros((n_text, self.max_words), dtype=np.long)
-        pairs_mask = np.zeros((n_text, self.max_words), dtype=np.long)
+        pairs_text = np.zeros((n_text, self.max_words), dtype=np.int64)
+        pairs_mask = np.zeros((n_text, self.max_words), dtype=np.int64)
 
         for idx in range(n_text):
             title = titles[idx]
@@ -268,11 +274,14 @@ class MSRVTT_DataLoader(Dataset):
 
 
     def __getitem__(self, idx):
-        video_id = list(self.data.keys())[idx]
+        video_id = self.video_ids[idx]
         sentence = self.data[video_id]['gt']
         title = self.data[video_id]['titles']
 
-        pairs_text, pairs_mask, pairs_segment, choice_video_ids = self._get_text(video_id, sentence)
+        text_variants = [self._get_text(video_id, text)[:3] for text in self.query_variants[idx]]
+        pairs_text, pairs_mask, pairs_segment = [
+            np.concatenate(parts, axis=0) for parts in zip(*text_variants)]
+        choice_video_ids = [video_id]
 
         if self.load_video == True:
             video, video_mask = self._get_rawframes(choice_video_ids)

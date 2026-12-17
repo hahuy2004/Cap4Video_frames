@@ -1,11 +1,6 @@
 import argparse
 
-from sim_matrix.fusion_scores import fusion_scores
-from train_titles import train_titles
-from train_video import train_video
-import torch.distributed as dist
-
-def get_args(description='CLIP4Clip on Retrieval Task'):
+def get_args(description='CLIP4Clip on Retrieval Task', argv=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--do_pretrain", action='store_true', help="Whether to run training.")
     parser.add_argument("--do_train", action='store_true', help="Whether to run training.")
@@ -96,7 +91,16 @@ def get_args(description='CLIP4Clip on Retrieval Task'):
     parser.add_argument("--k", default=1, type=int, help="topk caption.")
     parser.add_argument("--generate_images", default=None, type=str, help="generate images path")
     parser.add_argument("--freeze_text_encoder", action='store_true', help="whether freeze text encoder")
-    args = parser.parse_args()
+    parser.add_argument("--aug_json_path", default=None, help="Enable IGSA using query augmentation JSON.")
+    parser.add_argument("--fqs_k", type=int, default=2, help="Augmented queries per original query.")
+    parser.add_argument("--aggregation_strategy", type=int, default=1, choices=[1, 2, 3, 4],
+                        help="1: weighted RRF, 2: mean, 3: majority vote, 4: max.")
+    parser.add_argument("--video_model", default=None, help="Video branch checkpoint for direct evaluation.")
+    parser.add_argument("--titles_model", default=None, help="Titles branch checkpoint for direct evaluation.")
+    parser.add_argument("--titles_sim_header", default="meanP", choices=["meanP", "seqLSTM", "seqTransf"])
+    parser.add_argument("--titles_interaction", default="dp", choices=["dp", "ti", "wti"])
+    parser.add_argument("--fusion_video_weight", type=float, default=0.73)
+    args = parser.parse_args(argv)
 
     if args.sim_header == "tightTransf":
         args.loose_type = False
@@ -107,6 +111,12 @@ def get_args(description='CLIP4Clip on Retrieval Task'):
             args.gradient_accumulation_steps))
     if not args.do_train and not args.do_eval and not args.do_test:
         raise ValueError("At least one of `do_train` or `do_eval` or 'do_test' must be True.")
+    if args.aug_json_path is not None and args.fqs_k < 1:
+        parser.error("--fqs_k must be >= 1 with --aug_json_path.")
+    if args.do_train and args.aug_json_path is not None:
+        parser.error("IGSA is inference-only. Run --do_eval with the trained checkpoints.")
+    if not 0 <= args.fusion_video_weight <= 1:
+        parser.error("--fusion_video_weight must be between 0 and 1.")
 
     args.batch_size = int(args.batch_size / args.gradient_accumulation_steps)
 
@@ -117,6 +127,16 @@ def get_args(description='CLIP4Clip on Retrieval Task'):
 
 def main():
     args = get_args()
+    if not args.do_train and (args.do_eval or args.do_test):
+        from eval_retrieval import evaluate
+        evaluate(args)
+        return
+
+    from sim_matrix.fusion_scores import fusion_scores
+    from train_titles import train_titles
+    from train_video import train_video
+    import torch.distributed as dist
+
     video_best_weight = train_video(args)
     video_best_weight_list = [video_best_weight]
     print('before==',video_best_weight_list)

@@ -87,6 +87,7 @@ All video datasets can be downloaded from respective official links. In order to
 | VATEX | [Video](https://eric-xw.github.io/vatex-website/download.html)| [Frames](https://unisyd-my.sharepoint.com/:u:/g/personal/wenhao_wu_sydney_edu_au/EQd5BwA_bcFBn7SRl0D69XABO4xveLZtu6PUK_DQKEyxfg?e=D3QmOk) | 
 
 ## How to Run
+- **Direct MSRVTT evaluation / IGSA query augmentation:** see [docs/IGSA_EVAL.md](docs/IGSA_EVAL.md).
 - To begin, you will need to prepare a video dataset that has been processed into frames.
 - Next, download the [CLIP B/32](https://openaipublic.azureedge.net/clip/models/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/ViT-B-32.pt) and [CLIP B/16](https://openaipublic.azureedge.net/clip/models/5806e77cd80f8b59890b7e101eabd078d9fb84e6937f9e85e4ecb61988df416f/ViT-B-16.pt) models and place them in the `modules` folder. 
 - Then, download the [Caption files](https://github.com/whwu95/Cap4Video/releases) that we provide, and place them in the `data` folder.
